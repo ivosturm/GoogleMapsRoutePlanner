@@ -63,7 +63,7 @@ export function updateRouteAttributes(routeShortestDistance: DirectionRouteExten
     // set departure time based on duration if arrival was fixed or not set
     if (routeObject.departureOrArrivalFixed === "Departure" && routeObject.departureDateTime) {
         console.debug(logNode + "arrivalDateTime needs to be set based on duration and departure time");
-        let arrivalDateTime = routeObject.departureDateTime;
+        let arrivalDateTime = new Date(routeObject.departureDateTime);
         arrivalDateTime.setSeconds(arrivalDateTime.getSeconds() + routeShortestDistance.duration);
         console.debug(logNode + "departureDateTime: " + arrivalDateTime);
         updateAttribute(arrivalDateTime, "departureDateTime", "date", props.mxObjectUpdateArray.arrivalDateTimeUpdateAttr);
@@ -71,35 +71,32 @@ export function updateRouteAttributes(routeShortestDistance: DirectionRouteExten
     // set arrital time based on duration if departure was fixed or not set
     if (routeObject.departureOrArrivalFixed === "Arrival" && routeObject.arrivalDateTime) {
         console.debug(logNode + "departureDateTime needs to be set based on duration and arrival time");
-        let departureDateTime = routeObject.arrivalDateTime;
+        let departureDateTime = new Date(routeObject.arrivalDateTime);
         departureDateTime.setSeconds(departureDateTime.getSeconds() - routeShortestDistance.duration);
         console.debug(logNode + "arrivalDateTime: " + departureDateTime);
         updateAttribute(departureDateTime, "arrivalDateTime", "date", props.mxObjectUpdateArray.departureDateTimeUpdateAttr);
     }
 }
 
-export function processAndSortRoutes(routes: google.maps.DirectionsRoute[]): DirectionRouteExtended[] {
-    const routesExtended = routes as DirectionRouteExtended[];
-
-    routesExtended.forEach((route) => {
-        let routeDistanceTotal = 0,
-            routeDurationTotal = 0;
-        route.legs.forEach((leg) => {
-            routeDistanceTotal += leg.distance?.value ?? 0;
-            routeDurationTotal += leg.duration?.value ?? 0;
-        });
-        route.distance = routeDistanceTotal;
-        route.duration = routeDurationTotal;
+export function processAndSortRoutes(routes: google.maps.routes.Route[]): DirectionRouteExtended[] {
+    const routesExtended = routes.map(route => {
+        if (route.distanceMeters == null || route.durationMillis == null) {
+            throw new Error("The route response is missing its distance or duration.");
+        }
+        return {
+            route,
+            summary: route.description || "",
+            distance: route.distanceMeters,
+            duration: Math.round(route.durationMillis / 1000)
+        };
     });
 
-    const sortedRoutes = routesExtended.sort((a, b) => {
+    return routesExtended.sort((a, b) => {
         if (a.duration !== b.duration) {
             return a.duration - b.duration;
         }
         return a.distance - b.distance;
     });
-
-    return sortedRoutes;
 }
 
 export function addLineBreakIfLargerThanMaxLength(inputString: string, maxLength: number): string {
@@ -109,14 +106,5 @@ export function addLineBreakIfLargerThanMaxLength(inputString: string, maxLength
     else {
         return inputString.substring(0, maxLength) + "..."
     }
-}
-
-export function handleRoutesResponse(routes: google.maps.DirectionsRoute[], routeObject: any, props: any, setRoutes: (routes: DirectionRouteExtended[]) => void) {
-    const sortedRoutes = processAndSortRoutes(routes);
-    const routeSelected = sortedRoutes[0];
-    if (routeSelected) {
-        updateRouteAttributes(routeSelected, routeObject, props);
-    }
-    setRoutes(sortedRoutes);
 }
 

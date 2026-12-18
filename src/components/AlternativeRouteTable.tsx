@@ -1,4 +1,4 @@
-import React, { createElement, PropsWithChildren, useState } from 'react';
+import React, { createElement, PropsWithChildren } from 'react';
 import { DirectionRouteExtended } from './Directions'; // Adjust the import path as necessary
 import { addLineBreakIfLargerThanMaxLength, formatSecondsToHoursMinutes } from './Utils';
 
@@ -6,14 +6,13 @@ const logNode = "Google Maps Route Planner (React) widget: AlternativeRouteTable
 
 interface tableProps {
     route: DirectionRouteExtended[];
-    setRouteIndex: any
+    setRouteIndex: (index: number) => void;
+    selectedIndex: number;
 
 }
 const AlternativeRouteTable: React.FC<PropsWithChildren<tableProps>> = (props) => {
   console.debug(logNode + "component props: ", props); 
     
-
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(0);
 
   const tableCellClassName = "gm-route-planner-alternative-route-table-cell";
 
@@ -34,10 +33,9 @@ const AlternativeRouteTable: React.FC<PropsWithChildren<tableProps>> = (props) =
           <tr key={index}>
             <td className={tableCellClassName}>
               <button
-                className={`btn mx-button ${selectedIndex === index ? 'btn-primary' : 'btn-default'}`}
+                className={`btn mx-button ${props.selectedIndex === index ? 'btn-primary' : 'btn-default'}`}
                 onClick={() => {
                   props.setRouteIndex(index);
-                  setSelectedIndex(index);
                 }}
               >
                 {route.summary ? (index + 1) + ": " + addLineBreakIfLargerThanMaxLength(route.summary,20) : "Option " + (index + 1)}

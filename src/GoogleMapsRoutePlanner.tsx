@@ -1,6 +1,7 @@
 import  { Component, ReactNode, createElement } from "react";
 import { GoogleMapsRoutePlannerContainerProps } from "../typings/GoogleMapsRoutePlannerProps";
 
+// @ts-ignore CSS is loaded by the bundler; TypeScript has no declaration for this side-effect import.
 import "./ui/GoogleMapsRoutePlanner.css";
 import GoogleMapsContainer from "./components/GoogleMapsContainer";
 
@@ -43,6 +44,7 @@ export default class GoogleMapsCustomMarker extends Component<GoogleMapsRoutePla
                 opt_zoomcontrol={this.props.opt_zoomcontrol}
                 opt_tilt={this.props.opt_tilt}
                 apiKey={this.props.apiAccessKey}
+                mapId={this.props.mapId}
                 defaultLat={this.props.defaultLat}
                 defaultLng={this.props.defaultLng}
                 zoomToCurrentLocation={this.props.zoomToCurrentLocation}

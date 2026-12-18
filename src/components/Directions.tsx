@@ -1,6 +1,6 @@
-import { useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
-import { createElement, useEffect, useState } from "react";
-import { handleRoutesResponse, updateRouteAttributes } from "./Utils";
+import { ControlPosition, MapControl, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
+import { createElement, Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { processAndSortRoutes, updateRouteAttributes } from "./Utils";
 import React from "react";
 import AlternativeRouteTable from "./AlternativeRouteTable";
 
@@ -16,7 +16,9 @@ interface directionsProps {
     ARPane: ARPaneProps;
 } 
 
-export interface DirectionRouteExtended extends google.maps.DirectionsRoute {
+export interface DirectionRouteExtended {
+    route: google.maps.routes.Route;
+    summary: string;
     distance: number;
     duration: number;
 }
@@ -26,15 +28,36 @@ const Directions: React.FC<directionsProps> = (props) => {
     console.debug(logNode + "routeObject: " + JSON.stringify(routeObject)); 
     const map = useMap();
     const routesLibrary = useMapsLibrary('routes');
-    const [directionsService, setDirectionsService] =
-      useState<google.maps.DirectionsService>();
-    const [directionsRenderer, setDirectionsRenderer] =
-      useState<google.maps.DirectionsRenderer>();
     const [routes, setRoutes] = useState<DirectionRouteExtended[]>([]);
     const [routeIndex, setRouteIndex] = useState(0);
     const [paneVisible, setPaneVisible] = useState(false);
+    const [draggedLocations, setDraggedLocations] = useState<Record<number, google.maps.LatLngLiteral>>({});
+    const lastSuccessfulLocations = useRef(draggedLocations);
     const selected = routes[routeIndex];
-    const leg = selected?.legs[0];
+    const waypointAddresses = useMemo(
+      () => routeObject.travelMode === "TRANSIT" ? [] : routeObject.wayPointsArrayString.split("|").map((value: string) => value.trim()).filter(Boolean),
+      [routeObject.travelMode, routeObject.wayPointsArrayString]
+    );
+    const request = useMemo<google.maps.routes.ComputeRoutesRequest>(() => {
+      const points: (string | google.maps.LatLngLiteral)[] = [
+        routeObject.addressFrom, ...waypointAddresses, routeObject.addressTo
+      ];
+      const locations = points.map((point, index) => draggedLocations[index] || point);
+      return {
+        origin: locations[0],
+        destination: locations[locations.length - 1],
+        intermediates: locations.slice(1, -1).map(location => ({ location })),
+        travelMode: routeObject.travelMode,
+        routeModifiers: routeObject.travelMode === "DRIVING" ? {
+          avoidHighways: routeObject.avoidHighways,
+          avoidFerries: routeObject.avoidFerries,
+          avoidTolls: routeObject.avoidTolls
+        } : undefined,
+        computeAlternativeRoutes: routeObject.provideRouteAlternatives,
+        fields: ["path", "legs", "distanceMeters", "durationMillis", "description", "viewport", "warnings"]
+      };
+    }, [routeObject.addressFrom, routeObject.addressTo, routeObject.travelMode, routeObject.avoidHighways,
+      routeObject.avoidFerries, routeObject.avoidTolls, routeObject.provideRouteAlternatives, waypointAddresses, draggedLocations]);
   
 
     const toggleARPaneVisibility = () => {
@@ -47,97 +70,109 @@ const Directions: React.FC<directionsProps> = (props) => {
         setPaneVisible(false);
     };
 
-    // Initialize directions service and renderer
+    useEffect(() => {
+      const emptyLocations = {};
+      lastSuccessfulLocations.current = emptyLocations;
+      setDraggedLocations(previous => Object.keys(previous).length ? emptyLocations : previous);
+    }, [routeObject.addressFrom, routeObject.addressTo, routeObject.travelMode, waypointAddresses]);
+
     useEffect(() => {
       if (!routesLibrary || !map) return;
-      setDirectionsService(new routesLibrary.DirectionsService());
-      setDirectionsRenderer(
-        new routesLibrary.DirectionsRenderer({
-          draggable: routeObject.draggable, // Make the route draggable based on setting
-          map
-        })
-      );
-    }, [routesLibrary, map, routeObject]);
-  
-    // Add the following useEffect to make markers draggable
-    useEffect(() => {
-      if (!directionsRenderer) return;
-  
-      // Add the listener to update routes when directions change
-      const listener = directionsRenderer.addListener(
-        'directions_changed',
-        () => {
-          const result = directionsRenderer.getDirections();
-          if (result) {
-            handleRoutesResponse(result.routes, routeObject, props, setRoutes);
-          }
-        }
-      );
-  
-      return () => google.maps.event.removeListener(listener);
-    }, [directionsRenderer]);
-  
-    // Use directions service
-    useEffect(() => {
-      if (!directionsService || !directionsRenderer) return;
-        
-      let wayPointsArray: string[] = [];
-      routeObject.wayPointsArrayString.length > 0 ? routeObject.wayPointsArrayString.split("|") : [];
-      const wayPointsArrayRoute: google.maps.DirectionsWaypoint[] = [];
-      wayPointsArray.forEach((wayPoint: any) => {
-          const wayPointObj = {
-              location : wayPoint,
-              stopover : true
-          };
-          wayPointsArrayRoute.push(wayPointObj);
+      let cancelled = false;
+      if (!routesLibrary.Route) {
+        console.error(logNode + "The Google Maps Routes library does not support Route.computeRoutes.");
+        // @ts-ignore Mendix client global
+        mx.ui.error("The Google Maps Routes library does not support Route.computeRoutes.");
+        return;
+      }
+      routesLibrary.Route.computeRoutes(request).then(response => {
+        if (cancelled) return;
+        if (!response.routes?.length) throw new Error("No routes found.");
+        const sortedRoutes = processAndSortRoutes(response.routes);
+        lastSuccessfulLocations.current = draggedLocations;
+        setRouteIndex(0);
+        setRoutes(sortedRoutes);
+      }).catch(error => {
+        if (cancelled) return;
+        console.error(logNode + "Cannot determine directions:", error);
+        const details = String(error);
+        const permissionDenied = details.includes("PERMISSION_DENIED") ||
+          (typeof error === "object" && error !== null && "code" in error && error.code === "PERMISSION_DENIED");
+        const message = permissionDenied
+          ? "A valid Google Maps API key with access to the Maps JavaScript API and Routes API must be configured.\n\n" +
+            "Message from Google: Cannot determine directions: " + details
+          : "Cannot determine directions: " + details;
+        // @ts-ignore Mendix client global
+        mx.ui.error(message);
+        setDraggedLocations(lastSuccessfulLocations.current);
       });
-      const googleMapsDirectionsRequest: google.maps.DirectionsRequest = {
-          origin: routeObject.addressFrom,
-          destination: routeObject.addressTo,
-          travelMode: routeObject.travelMode,
-          avoidHighways: routeObject.avoidHighways,
-          avoidFerries: routeObject.avoidFerries,
-          avoidTolls: routeObject.avoidTolls,
-          provideRouteAlternatives: routeObject.provideRouteAlternatives
-      }
-      if (routeObject.travelMode !== "TRANSIT" && wayPointsArrayRoute.length > 0 && wayPointsArrayRoute[0].location) {
-          googleMapsDirectionsRequest.waypoints = wayPointsArrayRoute;
-      }
-      directionsService
-        .route(googleMapsDirectionsRequest)
-        .catch((status)=>{
-            console.error(logNode + 'Cannot determine directions: ' + status);
-            //@ts-ignore
-            mx.ui.error("Cannot determine directions: " + status);
-        })
-        .then((response: google.maps.DirectionsResult) => {
-            if (response.routes.length > 0){
+      return () => { cancelled = true; };
+    }, [routesLibrary, map, request]);
 
-              directionsRenderer.setDirections(response);
-              handleRoutesResponse(response.routes, routeObject, props, setRoutes);
-            } else {
-              console.debug(logNode + 'no routes found');
-            }
-        });
-      return () => directionsRenderer.setMap(null);
-    }, [directionsService, directionsRenderer, routeObject]);
-  
-    // Update direction route
     useEffect(() => {
-      if (!directionsRenderer) return;
-      directionsRenderer.setRouteIndex(routeIndex);
-      const routeSelected = routes[routeIndex];
-      if (!routeSelected) return;
-      updateRouteAttributes(routeSelected, routeObject, props);
-    }, [routeIndex, directionsRenderer]);
-  
-    if (!leg) return null;
+      if (!selected || !map) return;
+      let cancelled = false;
+      const polylines = selected.route.createPolylines();
+      const listeners: google.maps.MapsEventListener[] = [];
+      let markers: google.maps.marker.AdvancedMarkerElement[] = [];
+      polylines.forEach(polyline => polyline.setMap(map));
+      if (selected.route.viewport) map.fitBounds(selected.route.viewport);
+      updateRouteAttributes(selected, routeObject, props);
+      selected.route.createWaypointAdvancedMarkers({ gmpDraggable: routeObject.draggable }).then(created => {
+        if (cancelled) {
+          created.forEach(marker => { marker.map = null; });
+          return;
+        }
+        markers = created;
+        markers.forEach((marker, index) => {
+          marker.map = map;
+          if (routeObject.draggable) {
+            const originalPosition = marker.position;
+            listeners.push(marker.addListener("dragend", () => {
+              const position = marker.position;
+              if (!position) return;
+              marker.position = originalPosition;
+              setDraggedLocations(previous => ({
+                ...previous,
+                [index]: { lat: position.lat, lng: position.lng }
+              }));
+            }));
+          }
+        });
+      }).catch(error => {
+        if (cancelled) return;
+        console.error(logNode + "Cannot display route markers:", error);
+        // @ts-ignore Mendix client global
+        mx.ui.error("Cannot display route markers: " + String(error));
+      });
+      return () => {
+        cancelled = true;
+        listeners.forEach(listener => listener.remove());
+        markers.forEach(marker => { marker.map = null; });
+        polylines.forEach(polyline => polyline.setMap(null));
+      };
+    }, [selected, map, routeObject.draggable]);
+
+    if (!selected) return null;
 
     const imgStyle = { height: "18px", width: "18px" };
     const closeBtnStyle = { "pointer-events": "none", display: "block" };
   
     return (
-      routeObject.provideRouteAlternatives && (
+      <>
+      {(Object.keys(draggedLocations).length > 0 || !!selected.route.warnings?.length) && (
+        <MapControl position={ControlPosition.TOP_CENTER}>
+          <div className="googlemaps-routeplanner-status">
+            {Object.keys(draggedLocations).length > 0 && (
+              <button type="button" className="btn mx-button btn-default" onClick={() => setDraggedLocations({})}>
+                Herstel route
+              </button>
+            )}
+            {selected.route.warnings?.map((warning, index) => <div key={index}>{warning}</div>)}
+          </div>
+        </MapControl>
+      )}
+      {routeObject.provideRouteAlternatives && (
         <div className={"googlemaps-routeplanner-alternativeroutes"}>
         <button
             draggable={"false"}
@@ -168,6 +203,7 @@ const Directions: React.FC<directionsProps> = (props) => {
                         <AlternativeRouteTable
                             route={routes}
                             setRouteIndex={setRouteIndex}
+                            selectedIndex={routeIndex}
 
                         >
                           </AlternativeRouteTable> 
@@ -192,7 +228,8 @@ const Directions: React.FC<directionsProps> = (props) => {
             </div>
         )}
     </div>
-      )
+      )}
+      </>
     ) 
   }
 

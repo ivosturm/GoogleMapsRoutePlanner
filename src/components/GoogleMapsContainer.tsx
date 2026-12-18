@@ -54,6 +54,7 @@ export interface GoogleMapsWidgetProps {
     distanceAttr: EditableValue<Big>;
     defaultMapType: DefaultMapTypeEnum;
     apiKey: string;
+    mapId: string;
     defaultLat: string;
     defaultLng: string;
     dataSource: DataSource;
@@ -188,6 +189,7 @@ export const GoogleMapsContainer: React.FC<GoogleMapsContainerProps> = (props) =
                 <Map
                     mapContainerStyle={containerStyle}
                     defaultLat={props.defaultLat}
+                    mapId={props.mapId}
                     defaultLng={props.defaultLng}
                     route={routeObj}
                     mxObjectUpdateArray={mxObjectUpdateArray}

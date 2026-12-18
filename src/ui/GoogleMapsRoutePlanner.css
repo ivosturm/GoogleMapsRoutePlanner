@@ -5,6 +5,12 @@ Place your custom CSS here
     position: relative;
 }
 
+.googlemaps-routeplanner-status {
+    background: white;
+    margin: 10px;
+    padding: 6px;
+}
+
 .widget-google-maps-wrapper > div {
     position: absolute;
     top: 0; bottom: 0; left: 0; right: 0;

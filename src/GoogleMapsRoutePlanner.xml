@@ -36,7 +36,11 @@
 				<property key="apiAccessKey" type="string" required="false">
 					<caption>Maps API Access Key</caption>
 					<description>For using in Production, a Google Maps API key will be needed. For development purposes it can be left empty, but will generate text overlays 'For development purposes only' by Google</description>
-				</property> 			
+				</property>
+				<property key="mapId" type="string" required="false">
+					<caption>Google Maps Map ID</caption>
+					<description>Google Maps Map ID for advanced markers. Leave empty to use DEMO_MAP_ID for testing.</description>
+				</property>
 				<property key="defaultLat" type="string" defaultValue="0.0">
 					<caption>Default Latitude</caption>
 					<description>Default latitude for the map to start at.</description> 

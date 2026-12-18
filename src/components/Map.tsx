@@ -23,6 +23,7 @@ interface GoogleMapsPropsExtended {
         height: string;
     };
     defaultLat: string;
+    mapId: string;
     defaultLng: string;
     int_disableInfoWindow: boolean;
     int_onClick?: ListActionValue; 
@@ -167,7 +168,7 @@ const Map: React.FC<GoogleMapsPropsExtended> = (props) => {
             <>
                 {isLoaded ? (
                     <><GoogleMap
-                        mapId={'DEMO_MAP_ID'} // advanced markers need this feature. 
+                        mapId={props.mapId || "DEMO_MAP_ID"}
                         defaultCenter={state.center}
                         defaultZoom={9}
                         zoomControl={props.opt_zoomcontrol}

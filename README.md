@@ -13,9 +13,12 @@ This widget uses React / TypeScript and the new pluggable widgets API. Additiona
 * SearchBox option to being able to zoom so specific region
 
 ## Usage
-* API Key: 
-	* Production: If you want to use the widget in Production a valid Google Maps API key needs to be entered in every widget instance. 
-	* Development: Developing can be done without an API key, but will show messages on top of the Google Map, making it unusable in Production.
+* API Key:
+	* Configure a valid Google Maps API key in every widget instance.
+	* Enable billing, the Maps JavaScript API and the Routes API for the project. Routes API usage is billed according to Google Maps Platform pricing.
+
+* Map ID: Configure a Google Maps Map ID for advanced route markers. If omitted, the widget uses `DEMO_MAP_ID` for testing.
+* When **Draggable** is enabled, dragging a route marker recalculates the route. The route line itself is not draggable. Use **Herstel route** to restore the original locations. Google does not return alternative routes when intermediate waypoints are present.
 
 * Add the Google Maps Route Planner widget to your page, see screenshots for Settings in Studio Pro or even better download the demo project available here: 
 

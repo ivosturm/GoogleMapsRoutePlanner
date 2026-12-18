@@ -3,8 +3,9 @@
   "compilerOptions": {
     "baseUrl": ".",
     "rootDir": "./",
+    "jsxFactory": "createElement",
     "jsxFragmentFactory": "Fragment",
-	"types": ["react", "jest"],
+	"types": ["react", "jest", "google.maps"],
     "target": "es5",
     "lib": [ "es2016", "dom" ],
 	"jsx": "react",
