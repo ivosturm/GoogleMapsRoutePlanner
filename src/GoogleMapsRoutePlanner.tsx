@@ -1,4 +1,4 @@
-import  { Component, ReactNode, createElement } from "react";
+import { Component, ReactNode } from "react";
 import { GoogleMapsRoutePlannerContainerProps } from "../typings/GoogleMapsRoutePlannerProps";
 
 // @ts-ignore CSS is loaded by the bundler; TypeScript has no declaration for this side-effect import.
@@ -6,7 +6,6 @@ import "./ui/GoogleMapsRoutePlanner.css";
 import GoogleMapsContainer from "./components/GoogleMapsContainer";
 
 export default class GoogleMapsCustomMarker extends Component<GoogleMapsRoutePlannerContainerProps> {
-
     render(): ReactNode {
         // block rendering if the data is not available yet
         if (this.props.addressFromAttr.status !== "available" || this.props.addressToAttr.status !== "available") {

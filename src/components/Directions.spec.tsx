@@ -1,4 +1,4 @@
-import React, { createElement } from "react";
+import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import Directions from "./Directions";
 
@@ -58,7 +58,13 @@ it("selects alternatives in sorted order and updates the distance and duration",
         routes: [makeRoute(2000, 120000), makeRoute(1000, 60000)]
     });
 
-    render(<Directions route={route} mxObjectUpdateArray={{ distanceUpdateAttr: distance, durationUpdateAttr: duration }} ARPane={{ title: "Routes" }} />);
+    render(
+        <Directions
+            route={route}
+            mxObjectUpdateArray={{ distanceUpdateAttr: distance, durationUpdateAttr: duration }}
+            ARPane={{ title: "Routes" }}
+        />
+    );
     await waitFor(() => expect(distance.setValue).toHaveBeenCalled());
     expect(Number(distance.setValue.mock.calls[0][0])).toBe(1000);
     expect(Number(duration.setValue.mock.calls[0][0])).toBe(60);
@@ -77,14 +83,22 @@ it("recalculates after dragging a marker and restores the original address", asy
     await waitFor(() => expect(original.listeners).toHaveLength(2));
     original.markers[0].position = { lat: 52, lng: 5 };
     act(() => original.listeners[0]());
-    await waitFor(() => expect(mockComputeRoutes).toHaveBeenLastCalledWith(expect.objectContaining({
-        origin: { lat: 52, lng: 5 }
-    })));
+    await waitFor(() =>
+        expect(mockComputeRoutes).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                origin: { lat: 52, lng: 5 }
+            })
+        )
+    );
 
     fireEvent.click(await screen.findByRole("button", { name: "Herstel route" }));
-    await waitFor(() => expect(mockComputeRoutes).toHaveBeenLastCalledWith(expect.objectContaining({
-        origin: "Utrecht"
-    })));
+    await waitFor(() =>
+        expect(mockComputeRoutes).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                origin: "Utrecht"
+            })
+        )
+    );
 });
 
 it("keeps the previous marker position when recalculation fails", async () => {
@@ -102,9 +116,13 @@ it("keeps the previous marker position when recalculation fails", async () => {
     original.markers[0].position = { lat: 52, lng: 5 };
     act(() => original.listeners[0]());
 
-    await waitFor(() => expect(showError).toHaveBeenCalledWith("Cannot determine directions: Error: Routes API unavailable"));
+    await waitFor(() =>
+        expect(showError).toHaveBeenCalledWith("Cannot determine directions: Error: Routes API unavailable")
+    );
     expect(original.markers[0].position).toEqual({ lat: 1, lng: 2 });
-    await waitFor(() => expect(mockComputeRoutes).toHaveBeenLastCalledWith(expect.objectContaining({ origin: "Utrecht" })));
+    await waitFor(() =>
+        expect(mockComputeRoutes).toHaveBeenLastCalledWith(expect.objectContaining({ origin: "Utrecht" }))
+    );
     logError.mockRestore();
 });
 
@@ -112,28 +130,46 @@ it("adds API key guidance to a permission denied error", async () => {
     const showError = jest.fn();
     Object.defineProperty(globalThis, "mx", { value: { ui: { error: showError } }, configurable: true });
     const logError = jest.spyOn(console, "error").mockImplementation(() => undefined);
-    mockComputeRoutes.mockRejectedValue(new Error("ROUTES_COMPUTE_ROUTES: PERMISSION_DENIED: Permission denied on the service."));
+    mockComputeRoutes.mockRejectedValue(
+        new Error("ROUTES_COMPUTE_ROUTES: PERMISSION_DENIED: Permission denied on the service.")
+    );
 
     render(<Directions route={route} mxObjectUpdateArray={{}} ARPane={{ title: "Routes" }} />);
-    await waitFor(() => expect(showError).toHaveBeenCalledWith(
-        "A valid Google Maps API key with access to the Maps JavaScript API and Routes API must be configured.\n\n" +
-        "Message from Google: Cannot determine directions: Error: ROUTES_COMPUTE_ROUTES: PERMISSION_DENIED: Permission denied on the service."
-    ));
+    await waitFor(() =>
+        expect(showError).toHaveBeenCalledWith(
+            "A valid Google Maps API key with access to the Maps JavaScript API and Routes API must be configured.\n\n" +
+                "Message from Google: Cannot determine directions: Error: ROUTES_COMPUTE_ROUTES: PERMISSION_DENIED: Permission denied on the service."
+        )
+    );
     logError.mockRestore();
 });
 
 it("passes intermediate stops to Google in order", async () => {
     const original = makeRoute(1000, 60000, 4);
     mockComputeRoutes.mockResolvedValue({ routes: [original] });
-    render(<Directions route={{ ...route, wayPointsArrayString: " Leiden | Haarlem " }} mxObjectUpdateArray={{}} ARPane={{ title: "Routes" }} />);
+    render(
+        <Directions
+            route={{ ...route, wayPointsArrayString: " Leiden | Haarlem " }}
+            mxObjectUpdateArray={{}}
+            ARPane={{ title: "Routes" }}
+        />
+    );
 
-    await waitFor(() => expect(mockComputeRoutes).toHaveBeenCalledWith(expect.objectContaining({
-        intermediates: [{ location: "Leiden" }, { location: "Haarlem" }]
-    })));
+    await waitFor(() =>
+        expect(mockComputeRoutes).toHaveBeenCalledWith(
+            expect.objectContaining({
+                intermediates: [{ location: "Leiden" }, { location: "Haarlem" }]
+            })
+        )
+    );
     await waitFor(() => expect(original.listeners).toHaveLength(4));
     original.markers[1].position = { lat: 52, lng: 4 };
     act(() => original.listeners[1]());
-    await waitFor(() => expect(mockComputeRoutes).toHaveBeenLastCalledWith(expect.objectContaining({
-        intermediates: [{ location: { lat: 52, lng: 4 } }, { location: "Haarlem" }]
-    })));
+    await waitFor(() =>
+        expect(mockComputeRoutes).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                intermediates: [{ location: { lat: 52, lng: 4 } }, { location: "Haarlem" }]
+            })
+        )
+    );
 });

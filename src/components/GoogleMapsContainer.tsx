@@ -3,21 +3,15 @@
 /* eslint-disable array-callback-return */
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 /* eslint-disable linebreak-style */
-import { createElement, ReactNode } from "react";
-import {
-    ActionValue,
-    EditableValue
-} from "mendix";
+import React, { ReactNode } from "react";
+import { ActionValue, EditableValue } from "mendix";
 
-import { APIProvider } from '@vis.gl/react-google-maps';
+import { APIProvider } from "@vis.gl/react-google-maps";
 
 import Map from "./Map";
 
-import {DefaultMapTypeEnum} from "../../typings/GoogleMapsRoutePlannerProps";
-import React from "react";
-import _ from "lodash";
+import { DefaultMapTypeEnum } from "../../typings/GoogleMapsRoutePlannerProps";
 import { hasAttributeChanged } from "./Utils";
-
 
 type DataSource = "static" | "context" | "XPath" | "microflow";
 
@@ -85,27 +79,53 @@ interface GoogleMapsContainerProps extends GoogleMapsWidgetProps {
     route: any;
 }
 
-
 // Custom deep comparison function
 const areEqual = (prevProps: GoogleMapsContainerProps, nextProps: GoogleMapsContainerProps) => {
-    if ((prevProps.addressFromAttr && nextProps.addressFromAttr && hasAttributeChanged("addressFrom", prevProps.addressFromAttr, nextProps.addressFromAttr)) ||
-        (prevProps.addressToAttr && nextProps.addressToAttr && hasAttributeChanged("addressTo", prevProps.addressToAttr, nextProps.addressToAttr)) ||
-        (prevProps.wayPointsArrayStringAttr && nextProps.wayPointsArrayStringAttr && hasAttributeChanged("wayPoints", prevProps.wayPointsArrayStringAttr, nextProps.wayPointsArrayStringAttr)) ||
-        (prevProps.latitudeAttr && nextProps.latitudeAttr && hasAttributeChanged("latitude", prevProps.latitudeAttr, nextProps.latitudeAttr)) ||
-        (prevProps.longitudeAttr && nextProps.longitudeAttr && hasAttributeChanged("longitude", prevProps.longitudeAttr, nextProps.longitudeAttr)) ||
-        (prevProps.travelModeAttr && nextProps.travelModeAttr && hasAttributeChanged("travelMode", prevProps.travelModeAttr, nextProps.travelModeAttr)) ||
-        (prevProps.provideRouteAlternativesAttr && nextProps.provideRouteAlternativesAttr && hasAttributeChanged("provideRouteAlternatives", prevProps.provideRouteAlternativesAttr, nextProps.provideRouteAlternativesAttr)) ||
-        (prevProps.draggableAttr && nextProps.draggableAttr && hasAttributeChanged("draggable", prevProps.draggableAttr, nextProps.draggableAttr)) ||
-        (prevProps.departureOrArrivalAttr && nextProps.departureOrArrivalAttr && hasAttributeChanged("departureOrArrival", prevProps.departureOrArrivalAttr, nextProps.departureOrArrivalAttr))
-        ) {
+    if (
+        (prevProps.addressFromAttr &&
+            nextProps.addressFromAttr &&
+            hasAttributeChanged("addressFrom", prevProps.addressFromAttr, nextProps.addressFromAttr)) ||
+        (prevProps.addressToAttr &&
+            nextProps.addressToAttr &&
+            hasAttributeChanged("addressTo", prevProps.addressToAttr, nextProps.addressToAttr)) ||
+        (prevProps.wayPointsArrayStringAttr &&
+            nextProps.wayPointsArrayStringAttr &&
+            hasAttributeChanged("wayPoints", prevProps.wayPointsArrayStringAttr, nextProps.wayPointsArrayStringAttr)) ||
+        (prevProps.latitudeAttr &&
+            nextProps.latitudeAttr &&
+            hasAttributeChanged("latitude", prevProps.latitudeAttr, nextProps.latitudeAttr)) ||
+        (prevProps.longitudeAttr &&
+            nextProps.longitudeAttr &&
+            hasAttributeChanged("longitude", prevProps.longitudeAttr, nextProps.longitudeAttr)) ||
+        (prevProps.travelModeAttr &&
+            nextProps.travelModeAttr &&
+            hasAttributeChanged("travelMode", prevProps.travelModeAttr, nextProps.travelModeAttr)) ||
+        (prevProps.provideRouteAlternativesAttr &&
+            nextProps.provideRouteAlternativesAttr &&
+            hasAttributeChanged(
+                "provideRouteAlternatives",
+                prevProps.provideRouteAlternativesAttr,
+                nextProps.provideRouteAlternativesAttr
+            )) ||
+        (prevProps.draggableAttr &&
+            nextProps.draggableAttr &&
+            hasAttributeChanged("draggable", prevProps.draggableAttr, nextProps.draggableAttr)) ||
+        (prevProps.departureOrArrivalAttr &&
+            nextProps.departureOrArrivalAttr &&
+            hasAttributeChanged(
+                "departureOrArrival",
+                prevProps.departureOrArrivalAttr,
+                nextProps.departureOrArrivalAttr
+            ))
+    ) {
         return false;
     } else {
         console.debug(logNode + "no important attribute seemed to have changed, but still allowing reload...");
         return true;
-    }    
+    }
 };
 
-export const GoogleMapsContainer: React.FC<GoogleMapsContainerProps> = (props) => {
+export const GoogleMapsContainer: React.FC<GoogleMapsContainerProps> = props => {
     // Initialize map dimensions
     if (props.mapWidth === 10000) {
         containerStyle.width = "100%";
@@ -118,39 +138,51 @@ export const GoogleMapsContainer: React.FC<GoogleMapsContainerProps> = (props) =
         containerStyle.height = props.mapHeight + "px";
     }
 
-    let travelMode = "DRIVING",
-    departureOrArrivalFixed = "departure",
-    addressFrom = "Parijsboulevard 143a, Utrecht",
-    wayPointsArrayStringAttr = "Den Haag, Rotterdam",
-    latitude = Number(props.defaultLng),
-    longitude = Number(props.defaultLat),
-    addressTo = "Amsterdam",
-    arrivalDateTime = undefined,
-    departureDateTime = undefined,
-    avoidHighways = false,
-    avoidFerries = true,
-    avoidTolls = true,
-    provideRouteAlternatives = false,
-    draggable = false;
+    let travelMode = "DRIVING";
+    let departureOrArrivalFixed = "departure";
+    let addressFrom = "Parijsboulevard 143a, Utrecht";
+    let wayPointsArrayStringAttr = "Den Haag, Rotterdam";
+    let latitude = Number(props.defaultLng);
+    let longitude = Number(props.defaultLat);
+    let addressTo = "Amsterdam";
+    let arrivalDateTime;
+    let departureDateTime;
+    let avoidHighways = false;
+    let avoidFerries = true;
+    let avoidTolls = true;
+    let provideRouteAlternatives = false;
+    let draggable = false;
 
     travelMode = props.travelModeAttr ? String(props.travelModeAttr.value) : travelMode;
-    departureOrArrivalFixed = props.departureOrArrivalAttr ? String(props.departureOrArrivalAttr.value) : departureOrArrivalFixed;
+    departureOrArrivalFixed = props.departureOrArrivalAttr
+        ? String(props.departureOrArrivalAttr.value)
+        : departureOrArrivalFixed;
     addressFrom = props.addressFromAttr ? String(props.addressFromAttr.value) : addressFrom;
-    wayPointsArrayStringAttr = props.wayPointsArrayStringAttr ? String(props.wayPointsArrayStringAttr.value) : wayPointsArrayStringAttr;
+    wayPointsArrayStringAttr = props.wayPointsArrayStringAttr
+        ? String(props.wayPointsArrayStringAttr.value)
+        : wayPointsArrayStringAttr;
     latitude = props.latitudeAttr ? Number(props.latitudeAttr.value) : latitude;
     longitude = props.longitudeAttr ? Number(props.longitudeAttr.value) : longitude;
     addressTo = props.addressToAttr ? String(props.addressToAttr.value) : addressTo;
-    arrivalDateTime = props.arrivalDateTimeAttr && props.arrivalDateTimeAttr.value ? new Date(props.arrivalDateTimeAttr.value as string | number | Date) : arrivalDateTime;
-    departureDateTime = props.departureDateTimeAttr && props.departureDateTimeAttr.value ? new Date(props.departureDateTimeAttr.value as string | number | Date) : departureDateTime;
+    arrivalDateTime =
+        props.arrivalDateTimeAttr && props.arrivalDateTimeAttr.value
+            ? new Date(props.arrivalDateTimeAttr.value as string | number | Date)
+            : arrivalDateTime;
+    departureDateTime =
+        props.departureDateTimeAttr && props.departureDateTimeAttr.value
+            ? new Date(props.departureDateTimeAttr.value as string | number | Date)
+            : departureDateTime;
     avoidHighways = props.avoidHighwaysAttr ? Boolean(props.avoidHighwaysAttr.value) : avoidHighways;
     avoidFerries = props.avoidFerriesAttr ? Boolean(props.avoidFerriesAttr.value) : avoidFerries;
     avoidTolls = props.avoidTollsAttr ? Boolean(props.avoidTollsAttr.value) : avoidTolls;
-    provideRouteAlternatives = props.provideRouteAlternativesAttr ? Boolean(props.provideRouteAlternativesAttr.value) : provideRouteAlternatives;
+    provideRouteAlternatives = props.provideRouteAlternativesAttr
+        ? Boolean(props.provideRouteAlternativesAttr.value)
+        : provideRouteAlternatives;
     draggable = props.draggableAttr ? Boolean(props.draggableAttr.value) : draggable;
 
     if (travelMode === "TRANSIT" && wayPointsArrayStringAttr.length > 0) {
         console.warn(logNode + "Waypoints are not supported for transit mode, hence ignored.");
-        //@ts-ignore
+        // @ts-ignore
         mx.ui.warning("Waypoints are not supported for transit mode, hence ignored.", { modal: false });
     }
     const routeObj = {
@@ -168,7 +200,6 @@ export const GoogleMapsContainer: React.FC<GoogleMapsContainerProps> = (props) =
         avoidTolls,
         provideRouteAlternatives,
         draggable
-
     };
     console.debug(logNode + "routeObj: " + JSON.stringify(routeObj));
 
@@ -177,12 +208,15 @@ export const GoogleMapsContainer: React.FC<GoogleMapsContainerProps> = (props) =
         departureDateTimeUpdateAttr: props.departureDateTimeAttr,
         durationUpdateAttr: props.durationAttr,
         distanceUpdateAttr: props.distanceAttr
-    }
+    };
 
     return (
-        <div style={{ height: containerStyle.height, width: containerStyle.width }} className={"googlemaps-custommarker"}>
+        <div
+            style={{ height: containerStyle.height, width: containerStyle.width }}
+            className={"googlemaps-custommarker"}
+        >
             <APIProvider
-                // 5-5-2024 Added async part. See: https://github.com/JustFly1984/react-google-maps-api/issues/3334 
+                // 5-5-2024 Added async part. See: https://github.com/JustFly1984/react-google-maps-api/issues/3334
                 // 24-10-2024: Removed again since moved to new vis.gl/react-google-maps package
                 apiKey={props.apiKey /* + "&loading=async"*/}
             >
@@ -209,10 +243,10 @@ export const GoogleMapsContainer: React.FC<GoogleMapsContainerProps> = (props) =
                     searchBoxWidth={props.searchBoxWidth}
                     searchBoxHeight={props.searchBoxHeight}
                 ></Map>
-            </APIProvider>    
+            </APIProvider>
         </div>
     );
-}
+};
 
 // Wrap the component with React.memo and pass the custom comparison function
 export default React.memo(GoogleMapsContainer, areEqual);

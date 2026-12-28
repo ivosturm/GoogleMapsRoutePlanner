@@ -1,14 +1,14 @@
-import { ControlPosition, Map as GoogleMap, useApiIsLoaded, useMap  } from '@vis.gl/react-google-maps';
-import React, { createElement, useCallback, useEffect, useState, Fragment, ReactNode } from "react";
+import { ControlPosition, Map as GoogleMap, useApiIsLoaded, useMap } from "@vis.gl/react-google-maps";
+import React, { useCallback, useEffect, useState, ReactNode } from "react";
 import { ObjectItem, ListActionValue } from "mendix";
 
-import InfoWindowComponent from "./InfoWindow";                                                    
+import InfoWindowComponent from "./InfoWindow";
 import { DefaultMapTypeEnum } from "../../typings/GoogleMapsRoutePlannerProps";
 
-import MapHandler from './MapHandler';
-import { CustomMapControl } from './MapControl';
-import { PositionProps } from './GoogleMapsContainer';
-import Directions from './Directions';
+import MapHandler from "./MapHandler";
+import { CustomMapControl } from "./MapControl";
+import { PositionProps } from "./GoogleMapsContainer";
+import Directions from "./Directions";
 
 export interface InfoWindowStateProps {
     name: string;
@@ -26,7 +26,7 @@ interface GoogleMapsPropsExtended {
     mapId: string;
     defaultLng: string;
     int_disableInfoWindow: boolean;
-    int_onClick?: ListActionValue; 
+    int_onClick?: ListActionValue;
     infoWindowWidget?: ReactNode;
     zoomToCurrentLocation: boolean;
     defaultMapType: DefaultMapTypeEnum;
@@ -41,7 +41,7 @@ interface GoogleMapsPropsExtended {
     searchBoxWidth: number;
     searchBoxHeight: number;
     styleArray: string;
-    route:any;
+    route: any;
     mxObjectUpdateArray: any;
 }
 
@@ -54,8 +54,7 @@ interface MapState {
 
 const logNode: string = "Google Maps Route Planner (React) widget: Map component ";
 
-const Map: React.FC<GoogleMapsPropsExtended> = (props) => {
-    
+const Map: React.FC<GoogleMapsPropsExtended> = props => {
     let currentLocation: PositionProps;
 
     const isLoaded = useApiIsLoaded();
@@ -63,40 +62,43 @@ const Map: React.FC<GoogleMapsPropsExtended> = (props) => {
 
     const [selectedPlace, setSelectedPlace] = useState<google.maps.places.PlaceResult | null>(null);
 
-    const handleSearchBoxMounted = useCallback((searchBox: google.maps.places.SearchBox) => {  
-        console.debug(logNode + "searchbox mounted!");   
-        // Bias the Search
-        map?.addListener("bounds_changed", () => {
-            searchBox?.setBounds(map.getBounds() as google.maps.LatLngBounds);
-        });
+    const handleSearchBoxMounted = useCallback(
+        (searchBox: google.maps.places.SearchBox) => {
+            console.debug(logNode + "searchbox mounted!");
+            // Bias the Search
+            map?.addListener("bounds_changed", () => {
+                searchBox?.setBounds(map.getBounds() as google.maps.LatLngBounds);
+            });
 
-        // Listen for the event fired when the user selects a prediction and retrieve
-        // more details for that place.
-        searchBox?.addListener("places_changed", () => {
-            console.debug(logNode + "searchbox places changed!");
-            const places = searchBox.getPlaces();
+            // Listen for the event fired when the user selects a prediction and retrieve
+            // more details for that place.
+            searchBox?.addListener("places_changed", () => {
+                console.debug(logNode + "searchbox places changed!");
+                const places = searchBox.getPlaces();
 
-            if (places?.length === 0) {
-                return;
-            }
-            // For each place, get the icon, name and location.
-            const bounds = new google.maps.LatLngBounds();
-            places?.forEach((place: google.maps.places.PlaceResult) => {
-                if (!place.geometry) {
-                    console.debug(logNode + "returned place contains no geometry");
+                if (places?.length === 0) {
                     return;
                 }
+                // For each place, get the icon, name and location.
+                const bounds = new google.maps.LatLngBounds();
+                places?.forEach((place: google.maps.places.PlaceResult) => {
+                    if (!place.geometry) {
+                        console.debug(logNode + "returned place contains no geometry");
+                        return;
+                    }
 
-                if (place.geometry.viewport) {
-                    // Only geocodes have viewport.
-                    bounds.union(place.geometry.viewport);
-                } else if (place.geometry && place.geometry.location) {
-                    bounds.extend(place.geometry.location);
-                }
+                    if (place.geometry.viewport) {
+                        // Only geocodes have viewport.
+                        bounds.union(place.geometry.viewport);
+                    } else if (place.geometry && place.geometry.location) {
+                        bounds.extend(place.geometry.location);
+                    }
+                });
+                map?.fitBounds(bounds);
             });
-            map?.fitBounds(bounds);
-        });
-    }, [map, setSelectedPlace]);
+        },
+        [map, setSelectedPlace]
+    );
 
     const [state, setState] = useState<MapState>({
         center: {
@@ -110,37 +112,33 @@ const Map: React.FC<GoogleMapsPropsExtended> = (props) => {
 
     useEffect(() => {
         if (isLoaded && map) {
-            handleOnGoogleApiLoaded(map)
+            handleOnGoogleApiLoaded(map);
         }
     }, [isLoaded, map, props.route]);
 
     const onInfoWindowClose = () => {
         setState(prevState => ({
-                    ...prevState,
-                    showingInfoWindow: false,
-                    infowindowObj: {} as InfoWindowStateProps
-                }));
+            ...prevState,
+            showingInfoWindow: false,
+            infowindowObj: {} as InfoWindowStateProps
+        }));
     };
     const handleOnGoogleApiLoaded = (map: google.maps.Map) => {
         console.debug(logNode + "handleOnGoogleApiLoaded called with isLoaded: " + isLoaded);
         // store map in state, so this function can be called a second time once the API and map are already loaded
         if (isLoaded) {
-            if (
-                props.route &&
-                props.route.length &&
-                props.route[0].isNew &&
-                props.zoomToCurrentLocation
-            ) {
+            if (props.route && props.route.length && props.route[0].isNew && props.zoomToCurrentLocation) {
                 zoomToCurrentLocation(map);
             }
         }
-    }
+    };
 
     const zoomToCurrentLocation = (map: google.maps.Map) => {
         navigator.geolocation.getCurrentPosition(
             geolocationCoordinates => {
                 console.debug(
-                    logNode + "current location: lat:" +
+                    logNode +
+                        "current location: lat:" +
                         geolocationCoordinates.coords.latitude +
                         ", lng: " +
                         geolocationCoordinates.coords.longitude
@@ -154,20 +152,20 @@ const Map: React.FC<GoogleMapsPropsExtended> = (props) => {
 
                 map.setCenter(currentLocation);
             },
-            (e) => {
-                //@ts-ignore
+            e => {
+                // @ts-ignore
                 mx.ui.error("something went wrong with determining location: " + e.message, { modal: false });
                 console.error(logNode + "something went wrong with determining location", e);
-                
             },
             { timeout: 10000, enableHighAccuracy: true }
         );
-    }
+    };
 
-        return (
-            <>
-                {isLoaded ? (
-                    <><GoogleMap
+    return (
+        <>
+            {isLoaded ? (
+                <>
+                    <GoogleMap
                         mapId={props.mapId || "DEMO_MAP_ID"}
                         defaultCenter={state.center}
                         defaultZoom={9}
@@ -178,8 +176,11 @@ const Map: React.FC<GoogleMapsPropsExtended> = (props) => {
                         scrollwheel={props.opt_scroll}
                         streetViewControl={props.opt_streetview}
                         gestureHandling={"greedy"}
-                        fullscreenControl={true}
-                        mapTypeId={google.maps.MapTypeId[props.defaultMapType as keyof typeof google.maps.MapTypeId] || google.maps.MapTypeId.ROADMAP}
+                        fullscreenControl
+                        mapTypeId={
+                            google.maps.MapTypeId[props.defaultMapType as keyof typeof google.maps.MapTypeId] ||
+                            google.maps.MapTypeId.ROADMAP
+                        }
                         mapTypeControl={props.opt_mapcontrol}
                         mapTypeControlOptions={{
                             position: google.maps.ControlPosition.TOP_LEFT
@@ -188,9 +189,9 @@ const Map: React.FC<GoogleMapsPropsExtended> = (props) => {
                         disableDefaultUI={false}
                     >
                         <Directions
-                            route={props.route} 
+                            route={props.route}
                             mxObjectUpdateArray={props.mxObjectUpdateArray}
-                            ARPane={{title: "Alternative Routes"}}
+                            ARPane={{ title: "Alternative Routes" }}
                         ></Directions>
                         {state.showingInfoWindow && (
                             <InfoWindowComponent
@@ -215,11 +216,10 @@ const Map: React.FC<GoogleMapsPropsExtended> = (props) => {
                             </>
                         )}
                     </GoogleMap>
-                    </>
-                    ) : (
-                        <div className="spinner" />
-                    )}
-
+                </>
+            ) : (
+                <div className="spinner" />
+            )}
         </>
     );
 };
